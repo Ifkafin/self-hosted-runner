@@ -8,3 +8,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     env_file:
       - .env
+    environment:
+      # Workflows target [self-hosted, fast]; labels added through the GitHub API are lost on every
+      # re-registration, so the runner registers with it. Override LABELS in .env to change it.
+      LABELS: ${LABELS:-fast}
