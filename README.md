@@ -67,6 +67,9 @@ docker compose build --pull
 docker compose up -d
 ```
 
+Compose uses `pull_policy: build`, so `docker compose up -d` builds the
+local-only image instead of trying to pull it from Docker Hub.
+
 Check the result:
 
 ```sh

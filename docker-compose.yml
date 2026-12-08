@@ -5,6 +5,7 @@ services:
       args:
         RUNNER_VERSION: "2.338.2"
     image: self-hosted-runner:2.338.2
+    pull_policy: build
     restart: unless-stopped
     network_mode: host
     volumes:
