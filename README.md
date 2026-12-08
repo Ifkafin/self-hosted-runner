@@ -16,6 +16,8 @@ Welcome to the GitHub Self-Hosted Runner Dockerization repository. This project 
 - `docker-compose.yml`: The Docker Compose file to deploy the self-hosted runner on Linux.
 - `docker-compose.mac.yml`: The Docker Compose file to deploy the self-hosted runner on macOS.
 - `docker-compose.windows.yml`: The Docker Compose file to deploy the self-hosted runner on Windows.
+- `Dockerfile`: The Linux runner image, with ShellCheck and the npm-symlink repair hook.
+- `runner-hooks/`: Scripts run by the runner, including the self-update repair hook.
 - `Docker Image/`: A directory containing the Dockerfiles and start scripts for building the runner images.
 
 ## Getting Started
@@ -40,6 +42,45 @@ Welcome to the GitHub Self-Hosted Runner Dockerization repository. This project 
    ```sh
    docker-compose up -d
    ```
+
+### Runner image fixes
+
+The Linux compose setup builds the local `Dockerfile` instead of running
+`myoung34/github-runner` directly. It adds two things the `fast` runners need:
+
+- **npm repair after runner self-updates.** The runner's self-updater copies
+  `externals/node*/bin/{npm,npx,corepack}` without preserving the symlinks,
+  which breaks actions that use the bundled Node (see
+  [actions/runner#2094](https://github.com/actions/runner/issues/2094)).
+  `runner-hooks/fix-runner-externals.sh` runs as
+  `ACTIONS_RUNNER_HOOK_JOB_STARTED` before every job and recreates them, so
+  runner auto-updates are safe.
+- **ShellCheck.** Ubuntu resolute's ShellCheck 0.11.0 is installed in the
+  image, so jobs do not have to download it on every run. A system `npm` is
+  installed too, as a fallback for actions that run before
+  `actions/setup-node`.
+
+Build and start:
+
+```sh
+docker compose build --pull
+docker compose up -d
+```
+
+Compose uses `pull_policy: build`, so `docker compose up -d` builds the
+local-only image instead of trying to pull it from Docker Hub.
+
+Check the result:
+
+```sh
+docker compose exec runner npm --version
+docker compose exec runner shellcheck --version
+docker compose exec runner /actions-runner/externals/node24/bin/npm --version
+```
+
+To move to a new runner release, bump `RUNNER_VERSION` and the `image:` tag in
+`docker-compose.yml`, then rebuild. The job-start hook keeps auto-updates safe,
+so `DISABLE_AUTO_UPDATE` can stay unset.
 
 ### Using Docker Compose on macOS
 

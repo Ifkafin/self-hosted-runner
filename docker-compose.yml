@@ -1,8 +1,13 @@
 services:
   runner:
-    image: myoung34/github-runner:ubuntu-resolute
+    build:
+      context: .
+      args:
+        RUNNER_VERSION: "2.338.2"
+    image: self-hosted-runner:2.338.2
+    pull_policy: build
     restart: unless-stopped
-    network_mode: host 
+    network_mode: host
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     env_file:
