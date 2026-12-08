@@ -18,6 +18,7 @@ Welcome to the GitHub Self-Hosted Runner Dockerization repository. This project 
 - `docker-compose.windows.yml`: The Docker Compose file to deploy the self-hosted runner on Windows.
 - `Dockerfile`: The Linux runner image, with ShellCheck and the npm-symlink repair hook.
 - `runner-hooks/`: Scripts run by the runner, including the self-update repair hook.
+- `scripts/`: Host maintenance scripts, including the Docker prune cron installer.
 - `Docker Image/`: A directory containing the Dockerfiles and start scripts for building the runner images.
 
 ## Getting Started
@@ -81,6 +82,56 @@ docker compose exec runner /actions-runner/externals/node24/bin/npm --version
 To move to a new runner release, bump `RUNNER_VERSION` and the `image:` tag in
 `docker-compose.yml`, then rebuild. The job-start hook keeps auto-updates safe,
 so `DISABLE_AUTO_UPDATE` can stay unset.
+
+### Disk cleanup
+
+Runner jobs leave Docker build cache and unused images on the host. Install
+the prune cron job **on the Docker host**, not inside the runner container:
+
+```sh
+sudo ./scripts/install-docker-prune-cron.sh
+```
+
+This installs `/usr/local/sbin/docker-prune.sh` and
+`/etc/cron.d/docker-prune`. The job runs every six hours and removes stopped
+containers, unused networks, unused images, and build cache older than 24
+hours. It does not prune volumes.
+
+> This is host-wide. On a host that also runs other workloads, it can remove
+> unused images and stopped containers belonging to them. Review the
+> retention window before enabling it.
+
+Change the schedule or retention when installing:
+
+```sh
+sudo DOCKER_PRUNE_SCHEDULE='17 */4 * * *' \
+     DOCKER_PRUNE_UNTIL=12h \
+     ./scripts/install-docker-prune-cron.sh
+```
+
+To also prune unused volumes — this can delete data — use:
+
+```sh
+sudo DOCKER_PRUNE_VOLUMES=1 ./scripts/install-docker-prune-cron.sh
+```
+
+Check the log:
+
+```sh
+journalctl -t docker-prune --since '1 day ago'
+```
+
+Run it once manually:
+
+```sh
+sudo /usr/local/sbin/docker-prune.sh
+```
+
+Use `DOCKER_PRUNE_DRY_RUN=1` to print the commands without deleting anything:
+
+```sh
+sudo DOCKER_PRUNE_DRY_RUN=1 /usr/local/sbin/docker-prune.sh
+```
 
 ### Using Docker Compose on macOS
 
